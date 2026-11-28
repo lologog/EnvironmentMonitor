@@ -1,9 +1,17 @@
-from machine import Pin
+from machine import Pin, I2C
 from time import sleep_ms
+from lcd import LCD
 import dht
 
 # DHT11 configuration
 DHT11_MEAS_PIN = 22
+
+# LCD configuration
+I2C_ID = 0
+SDA_PIN = 0
+SCL_PIN = 1
+I2C_FREQ = 100000
+LCD_ADDRESS = 0x27
 
 # DHT11 API
 def init_dht11_sensor():
@@ -17,23 +25,43 @@ def read_dht11_sensor(sensor):
 
     return temperature, humidity
 
+# LCD API
+def init_lcd():
+    i2c = I2C(I2C_ID, sda=Pin(SDA_PIN), scl=Pin(SCL_PIN), freq=I2C_FREQ)
+
+    devices = i2c.scan()
+
+    if LCD_ADDRESS not in devices:
+        raise OSError("LCD not found")
+
+    return LCD(i2c, LCD_ADDRESS)
+
+def update_lcd_env(lcd, temperature, humidity):
+    lcd.clear()
+
+    lcd.move_to(0, 0)
+    lcd.write(f"Temp: {temperature} C")
+
+    lcd.move_to(0, 1)
+    lcd.write(f"Wilg: {humidity} %")
+
 # Pin setup
 led = Pin("LED", Pin.OUT)
 
 # Main application
 def main():
     sensor = init_dht11_sensor()
+    lcd = init_lcd()
 
     while True:
-        try:
-            led.toggle()
+        led.toggle()
 
-            temperature, humidity = read_dht11_sensor(sensor)
+        temperature, humidity = read_dht11_sensor(sensor)
 
-            print(f"Temperature: {temperature} C")
-            print(f"Humidity: {humidity} %")
-        except OSError:
-            print("DHT11 error")
+        print(f"Temperature: {temperature} C")
+        print(f"Humidity: {humidity} %")
+
+        update_lcd_env(lcd, temperature, humidity)
 
         sleep_ms(2000)
 
