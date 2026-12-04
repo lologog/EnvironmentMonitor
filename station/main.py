@@ -83,4 +83,5 @@ def main():
 
         sleep_ms(DHT11_MEAS_INTERVAL)
 
-main()
+if __name__ == "__main__":
+    main()
