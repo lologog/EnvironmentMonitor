@@ -1,5 +1,5 @@
-from machine import Pin, I2C
-from time import sleep_ms
+from machine import Pin, I2C, disable_irq, enable_irq
+from time import sleep_ms, ticks_ms, ticks_diff
 from lcd import LCD
 import dht
 import _thread
@@ -7,6 +7,10 @@ import _thread
 # DHT11 configuration
 DHT11_MEAS_PIN = 22
 DHT11_MEAS_INTERVAL = 2000 # [ms]
+
+# PIR configuration
+PIR_PIN = 16
+MOTION_DURATION = 3000 # [ms]
 
 # LCD configuration
 I2C_ID = 0
@@ -21,6 +25,7 @@ humidity = None
 min_temperature = None
 max_temperature = None
 dht11_error = False
+motion_detected = False
 
 # Thread synchronization
 lock = _thread.allocate_lock()
@@ -36,6 +41,29 @@ def read_dht11_sensor(sensor):
     humidity = sensor.humidity()
 
     return temperature, humidity
+
+# PIR API
+def pir_handler(pin):
+    global motion_detected
+    motion_detected = True
+
+def init_pir_sensor():
+    pir = Pin(PIR_PIN, Pin.IN, Pin.PULL_DOWN)
+    pir.irq(trigger=Pin.IRQ_RISING, handler=pir_handler, hard=True)
+
+    return pir
+
+def read_pir_event():
+    global motion_detected
+
+    state = disable_irq()
+
+    detected = motion_detected
+    motion_detected = False
+
+    enable_irq(state)
+
+    return detected
 
 # LCD API
 def init_lcd():
@@ -58,6 +86,12 @@ def display_measurements(lcd, temperature, humidity):
 def display_error(lcd):
     lcd.clear()
     lcd.write("Blad DHT11")
+
+def display_motion(lcd, motion_count):
+    lcd.move_to(0,1)
+    lcd.write(" " * 16)
+    lcd.move_to(0,1)
+    lcd.write(f"RUCH! ({motion_count})")
 
 # Pin setup
 led = Pin("LED", Pin.OUT)
@@ -97,8 +131,15 @@ def sensor_task():
 # Core 0 - Main application
 def main():
     lcd = init_lcd()
+    pir = init_pir_sensor()
 
     previous = None
+
+    motion_count = 0
+    motion_active = False
+    motion_start = 0
+
+    led.off()
 
     # Start sensor task on core 1
     _thread.start_new_thread(sensor_task, ())
@@ -112,11 +153,35 @@ def main():
             max_temp = max_temperature
             error = dht11_error
 
+        # Handle PIR event
+        motion_event = read_pir_event()
+
+        if motion_event:
+            motion_count += 1
+            motion_active = True
+            motion_start = ticks_ms()
+
+            led.on()
+
+            print(f"Motion detected: {motion_count}")
+
+        # Check motion timeout
+        if motion_active:
+            if ticks_diff(ticks_ms(), motion_start) >= MOTION_DURATION:
+                motion_active = False
+                led.off()
+
+                previous = None
+
+        lcd_updated = False
+
         if error:
             if previous != "ERROR":
                 display_error(lcd)
                 print("DHT11 error")
                 previous = "ERROR"
+
+                lcd_updated = True
 
         elif temp is not None:
             if previous != (temp, hum):
@@ -128,6 +193,13 @@ def main():
                 print(f"Max temperature: {max_temp} C")
 
                 previous = (temp, hum)
+
+                lcd_updated = True
+
+        # Display motion message
+        if motion_active:
+            if motion_event or lcd_updated:
+                display_motion(lcd, motion_count)
 
         sleep_ms(10)
 
