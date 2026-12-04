@@ -135,7 +135,6 @@ def main():
     lcd = init_lcd()
     pir = init_pir_sensor()
 
-    previous = None
     previous_lines = (None, None)
 
     show_statistics = False
@@ -170,8 +169,6 @@ def main():
             motion_start = ticks_ms()
 
             led.on()
-
-            print(f"Motion detected: {motion_count}")
 
         # Check motion timeout
         if motion_active:
@@ -213,21 +210,6 @@ def main():
             display_line(lcd, 1, line2)
 
         previous_lines = (line1, line2)
-
-        # Measurement diagnostics
-        if error:
-            if previous != "ERROR":
-                print("DHT11 error")
-                previous = "ERROR"
-
-        elif temp is not None:
-            if previous != (temp, hum):
-                print(f"Temperature: {temp} C")
-                print(f"Humidity: {hum} %")
-                print(f"Min temperature: {min_temp} C")
-                print(f"Max temperature: {max_temp} C")
-
-                previous = (temp, hum)
 
         # Memory diagnostics
         if ticks_diff(ticks_ms(), last_mem_report) >= MEM_REPORT_INTERVAL:
