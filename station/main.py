@@ -36,15 +36,6 @@ def init_lcd():
 
     return LCD(i2c, LCD_ADDRESS)
 
-def write_env_to_lcd(lcd, temperature, humidity):
-    lcd.clear()
-
-    lcd.move_to(0, 0)
-    lcd.write(f"Temp: {temperature} C")
-
-    lcd.move_to(0, 1)
-    lcd.write(f"Wilg: {humidity} %")
-
 # Pin setup
 led = Pin("LED", Pin.OUT)
 
@@ -53,15 +44,36 @@ def main():
     sensor = init_dht11_sensor()
     lcd = init_lcd()
 
+    previous = None
+
     while True:
         led.toggle()
 
-        temperature, humidity = read_dht11_sensor(sensor)
+        try:
+            temperature, humidity = read_dht11_sensor(sensor)
 
-        print(f"Temperature: {temperature} C")
-        print(f"Humidity: {humidity} %")
+        except OSError:
+            print("DHT11 error")
 
-        write_env_to_lcd(lcd, temperature, humidity)
+            # Display error message only when the LCD state changes
+            if previous != "ERROR":
+                lcd.clear()
+                lcd.write("Blad DHT11")
+                previous = "ERROR"
+
+        else:
+            print(f"Temperature: {temperature} C")
+            print(f"Humidity: {humidity} %")
+
+            # Update LCD only when measurements change
+            if previous != (temperature, humidity):
+                lcd.clear()
+                lcd.move_to(0, 0)
+                lcd.write(f"Temp: {temperature} C")
+                lcd.move_to(0, 1)
+                lcd.write(f"Wilg: {humidity} %")
+
+                previous = (temperature, humidity)
 
         sleep_ms(2000)
 
