@@ -92,29 +92,34 @@ def sensor_task():
 
     sensor = init_dht11_sensor()
 
+    last_measurement = ticks_ms()
+
     while True:
-        try:
-            temp, hum = read_dht11_sensor(sensor)
+        if ticks_diff(ticks_ms(), last_measurement) >= DHT11_MEAS_INTERVAL:
+            last_measurement = ticks_ms()
 
-        except OSError:
-            with lock:
-                dht11_error = True
+            try:
+                temp, hum = read_dht11_sensor(sensor)
 
-        else:
-            with lock:
-                temperature = temp
-                humidity = hum
-                dht11_error = False
+            except OSError:
+                with lock:
+                    dht11_error = True
 
-                # Update minimum temperature
-                if min_temperature is None or temp < min_temperature:
-                    min_temperature = temp
+            else:
+                with lock:
+                    temperature = temp
+                    humidity = hum
+                    dht11_error = False
 
-                # Update maximum temperature
-                if max_temperature is None or temp > max_temperature:
-                    max_temperature = temp
+                    # Update minimum temperature
+                    if min_temperature is None or temp < min_temperature:
+                        min_temperature = temp
 
-        sleep_ms(DHT11_MEAS_INTERVAL)
+                    # Update maximum temperature
+                    if max_temperature is None or temp > max_temperature:
+                        max_temperature = temp
+
+        sleep_ms(10)
 
 # Core 0 - Main application
 def main():
