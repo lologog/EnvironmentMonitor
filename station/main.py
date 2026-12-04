@@ -5,6 +5,7 @@ import dht
 
 # DHT11 configuration
 DHT11_MEAS_PIN = 22
+DHT11_MEAS_INTERVAL = 2000 # [ms]
 
 # LCD configuration
 I2C_ID = 0
@@ -75,6 +76,6 @@ def main():
 
                 previous = (temperature, humidity)
 
-        sleep_ms(2000)
+        sleep_ms(DHT11_MEAS_INTERVAL)
 
 main()
