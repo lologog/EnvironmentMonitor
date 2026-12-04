@@ -3,6 +3,7 @@ from time import sleep_ms, ticks_ms, ticks_diff
 from lcd import LCD
 import dht
 import _thread
+import gc
 
 # DHT11 configuration
 DHT11_MEAS_PIN = 22
@@ -19,6 +20,9 @@ SCL_PIN = 1
 I2C_FREQ = 100000
 LCD_ADDRESS = 0x27
 LCD_VIEW_INTERVAL = 5000 # [ms]
+
+# Memory diagnostics configuration
+MEM_REPORT_INTERVAL = 10000 # [ms]
 
 # Shared measurement data
 temperature = None
@@ -81,6 +85,11 @@ def display_line(lcd, row, text):
     lcd.move_to(0, row)
     lcd.write((text + " " * 16)[:16])
 
+# Memory diagnostics
+def mem_report():
+    gc.collect()
+    print(f"Free memory: {gc.mem_free()} bytes")
+
 # Pin setup
 led = Pin("LED", Pin.OUT)
 
@@ -131,6 +140,8 @@ def main():
 
     show_statistics = False
     view_start = ticks_ms()
+
+    last_mem_report = ticks_ms()
 
     motion_count = 0
     motion_active = False
@@ -217,6 +228,11 @@ def main():
                 print(f"Max temperature: {max_temp} C")
 
                 previous = (temp, hum)
+
+        # Memory diagnostics
+        if ticks_diff(ticks_ms(), last_mem_report) >= MEM_REPORT_INTERVAL:
+            last_mem_report = ticks_ms()
+            mem_report()
 
         sleep_ms(10)
 
