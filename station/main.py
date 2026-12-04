@@ -76,22 +76,20 @@ def init_lcd():
 
     return LCD(i2c, LCD_ADDRESS)
 
+def display_line(lcd, row, text):
+    lcd.move_to(0, row)
+    lcd.write((text + " " * 16)[:16])
+
 def display_measurements(lcd, temperature, humidity):
-    lcd.clear()
-    lcd.move_to(0, 0)
-    lcd.write(f"Temp: {temperature} C")
-    lcd.move_to(0, 1)
-    lcd.write(f"Wilg: {humidity} %")
+    display_line(lcd, 0, f"Temp: {temperature} C")
+    display_line(lcd, 1, f"Wilg: {humidity} %")
 
 def display_error(lcd):
-    lcd.clear()
-    lcd.write("Blad DHT11")
+    display_line(lcd, 0, "Blad DHT11")
+    display_line(lcd, 1, "")
 
 def display_motion(lcd, motion_count):
-    lcd.move_to(0,1)
-    lcd.write(" " * 16)
-    lcd.move_to(0,1)
-    lcd.write(f"RUCH! ({motion_count})")
+    display_line(lcd, 1, f"RUCH! ({motion_count})")
 
 # Pin setup
 led = Pin("LED", Pin.OUT)
