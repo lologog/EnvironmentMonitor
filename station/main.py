@@ -13,6 +13,9 @@ DHT11_MEAS_INTERVAL = 2000 # [ms]
 PIR_PIN = 16
 MOTION_DURATION = 3000 # [ms]
 
+# LED configuration
+LED_PIN = "LED"
+
 # LCD configuration
 I2C_ID = 0
 SDA_PIN = 0
@@ -85,13 +88,14 @@ def display_line(lcd, row, text):
     lcd.move_to(0, row)
     lcd.write((text + " " * 16)[:16])
 
+# LED API
+def init_led():
+    return Pin(LED_PIN, Pin.OUT)
+
 # Memory diagnostics
 def mem_report():
     gc.collect()
     print(f"Free memory: {gc.mem_free()} bytes")
-
-# Pin setup
-led = Pin("LED", Pin.OUT)
 
 # Core 1 - Sensor task
 def sensor_task():
@@ -134,6 +138,7 @@ def sensor_task():
 def main():
     lcd = init_lcd()
     pir = init_pir_sensor()
+    led = init_led()
 
     previous_lines = (None, None)
 
