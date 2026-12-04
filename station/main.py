@@ -36,7 +36,7 @@ def init_lcd():
 
     return LCD(i2c, LCD_ADDRESS)
 
-def update_lcd_env(lcd, temperature, humidity):
+def write_env_to_lcd(lcd, temperature, humidity):
     lcd.clear()
 
     lcd.move_to(0, 0)
@@ -61,7 +61,7 @@ def main():
         print(f"Temperature: {temperature} C")
         print(f"Humidity: {humidity} %")
 
-        update_lcd_env(lcd, temperature, humidity)
+        write_env_to_lcd(lcd, temperature, humidity)
 
         sleep_ms(2000)
 
