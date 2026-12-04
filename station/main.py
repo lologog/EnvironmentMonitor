@@ -18,6 +18,7 @@ SDA_PIN = 0
 SCL_PIN = 1
 I2C_FREQ = 100000
 LCD_ADDRESS = 0x27
+LCD_VIEW_INTERVAL = 5000 # [ms]
 
 # Shared measurement data
 temperature = None
@@ -80,17 +81,6 @@ def display_line(lcd, row, text):
     lcd.move_to(0, row)
     lcd.write((text + " " * 16)[:16])
 
-def display_measurements(lcd, temperature, humidity):
-    display_line(lcd, 0, f"Temp: {temperature} C")
-    display_line(lcd, 1, f"Wilg: {humidity} %")
-
-def display_error(lcd):
-    display_line(lcd, 0, "Blad DHT11")
-    display_line(lcd, 1, "")
-
-def display_motion(lcd, motion_count):
-    display_line(lcd, 1, f"RUCH! ({motion_count})")
-
 # Pin setup
 led = Pin("LED", Pin.OUT)
 
@@ -132,6 +122,10 @@ def main():
     pir = init_pir_sensor()
 
     previous = None
+    previous_lines = (None, None)
+
+    show_statistics = False
+    view_start = ticks_ms()
 
     motion_count = 0
     motion_active = False
@@ -169,35 +163,55 @@ def main():
                 motion_active = False
                 led.off()
 
-                previous = None
+        # Switch LCD view
+        if ticks_diff(ticks_ms(), view_start) >= LCD_VIEW_INTERVAL:
+            show_statistics = not show_statistics
+            view_start = ticks_ms()
 
-        lcd_updated = False
+        # Prepare LCD content
+        if error:
+            line1 = "Blad DHT11"
+            line2 = ""
 
+        elif temp is None:
+            line1 = ""
+            line2 = ""
+
+        elif show_statistics:
+            line1 = f"Min: {min_temp} C"
+            line2 = f"Max: {max_temp} C"
+
+        else:
+            line1 = f"Temp: {temp} C"
+            line2 = f"Wilg: {hum} %"
+
+        # Motion message has priority
+        if motion_active:
+            line2 = f"RUCH! ({motion_count})"
+
+        # Update LCD only when content changes
+        if line1 != previous_lines[0]:
+            display_line(lcd, 0, line1)
+
+        if line2 != previous_lines[1]:
+            display_line(lcd, 1, line2)
+
+        previous_lines = (line1, line2)
+
+        # Measurement diagnostics
         if error:
             if previous != "ERROR":
-                display_error(lcd)
                 print("DHT11 error")
                 previous = "ERROR"
 
-                lcd_updated = True
-
         elif temp is not None:
             if previous != (temp, hum):
-                display_measurements(lcd, temp, hum)
-
                 print(f"Temperature: {temp} C")
                 print(f"Humidity: {hum} %")
                 print(f"Min temperature: {min_temp} C")
                 print(f"Max temperature: {max_temp} C")
 
                 previous = (temp, hum)
-
-                lcd_updated = True
-
-        # Display motion message
-        if motion_active:
-            if motion_event or lcd_updated:
-                display_motion(lcd, motion_count)
 
         sleep_ms(10)
 
